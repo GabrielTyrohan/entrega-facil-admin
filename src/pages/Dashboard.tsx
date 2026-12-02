@@ -329,41 +329,103 @@ const InadimplenciaCard: React.FC<{
 };
 
 // ─── TopVendedoresCard ────────────────────────────────────────────────────────
+// Duas abas: vendedores (consignados, pelo valor vendido) e revendedores (pelo que compraram do dono).
+type AbaRanking = 'vendedores' | 'revendedores';
+
+const ABAS_RANKING: Record<AbaRanking, {
+  rotulo: string;
+  descricao: string;
+  ajuda: string;
+  link: { to: string; label: string };
+  vazioTitulo: string;
+  vazioTexto: string;
+  unidade: [string, string];
+}> = {
+  vendedores: {
+    rotulo: 'Top vendedores',
+    descricao: 'Valor vendido no período atual',
+    ajuda: 'Os 5 vendedores consignados com maior valor vendido no período atual (baseado no dia de fechamento).',
+    link: { to: '/vendedores', label: 'Ver todos' },
+    vazioTitulo: 'Sem vendas no período',
+    vazioTexto: 'Os vendedores aparecem aqui conforme registram entregas.',
+    unidade: ['entrega', 'entregas'],
+  },
+  revendedores: {
+    rotulo: 'Top revendedores',
+    descricao: 'Valor comprado da empresa no período atual',
+    ajuda: 'Os 5 revendedores que mais compraram da empresa (vendas PJ) no período atual. A revenda que eles fazem aos clientes deles não entra.',
+    link: { to: '/revendedores', label: 'Ver todos' },
+    vazioTitulo: 'Sem compras no período',
+    vazioTexto: 'Os revendedores aparecem aqui conforme compram da empresa.',
+    unidade: ['compra', 'compras'],
+  },
+};
+
 const TopVendedoresCard: React.FC<{
-  data: { nome: string; entregas: number; total: number }[];
-  isLoading: boolean;
-}> = ({ data, isLoading }) => {
+  vendedores: { nome: string; entregas: number; total: number }[];
+  revendedores: { nome: string; compras: number; total: number }[];
+  isLoading: { vendedores: boolean; revendedores: boolean };
+}> = ({ vendedores, revendedores, isLoading }) => {
   const { ref, isVisible } = useIsVisible();
-  const max = Math.max(...data.map((d) => d.total), 0);
-  const vazio = data.length === 0 || data.every((d) => !d.total && !d.entregas);
+  const [aba, setAba] = useState<AbaRanking>('vendedores');
+  const cfg = ABAS_RANKING[aba];
+
+  const linhas = aba === 'vendedores'
+    ? vendedores.map((v) => ({ nome: v.nome, qtd: v.entregas, total: v.total }))
+    : revendedores.map((v) => ({ nome: v.nome, qtd: v.compras, total: v.total }));
+  const max = Math.max(...linhas.map((d) => d.total), 0);
+  const vazio = linhas.length === 0 || linhas.every((d) => !d.total && !d.qtd);
 
   return (
     <div ref={ref} className="h-full">
-      <CartaoAnalise
-        titulo="Melhores vendedores"
-        descricao="Valor vendido no período atual"
-        ajuda="Os 5 vendedores com maior valor total no período atual (baseado no dia de fechamento)."
-        link={{ to: '/vendedores', label: 'Ver todos' }}
-      >
-        {isLoading || !isVisible ? (
-          <CarregandoLinhas />
-        ) : vazio ? (
-          <SemDados titulo="Sem vendas no período" texto="Os vendedores aparecem aqui conforme registram entregas." />
-        ) : (
-          <ol className="space-y-3.5">
-            {data.map((v, i) => (
-              <LinhaRanking
-                key={`${v.nome}-${i}`}
-                pos={i + 1}
-                nome={v.nome}
-                detalhe={`${v.entregas} ${v.entregas === 1 ? 'entrega' : 'entregas'}`}
-                valor={brl(v.total)}
-                pct={max ? (v.total / max) * 100 : 0}
-                animar={isVisible}
-              />
-            ))}
-          </ol>
-        )}
+      <CartaoAnalise titulo="Melhores do período" descricao={cfg.descricao} ajuda={cfg.ajuda} link={cfg.link}>
+        <div
+          role="tablist"
+          aria-label="Ranking do período"
+          className="mb-4 grid grid-cols-2 gap-1 rounded-lg bg-gray-100 p-1 dark:bg-gray-700/60"
+        >
+          {(Object.keys(ABAS_RANKING) as AbaRanking[]).map((chave) => {
+            const ativa = chave === aba;
+            return (
+              <button
+                key={chave}
+                type="button"
+                role="tab"
+                aria-selected={ativa}
+                onClick={() => setAba(chave)}
+                className={`rounded-md px-3 py-1.5 text-[12.5px] font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
+                  ativa
+                    ? 'bg-white text-gray-900 shadow-sm dark:bg-gray-800 dark:text-white'
+                    : 'text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200'
+                }`}
+              >
+                {ABAS_RANKING[chave].rotulo}
+              </button>
+            );
+          })}
+        </div>
+
+        <div role="tabpanel" className="flex flex-1 flex-col">
+          {isLoading[aba] || !isVisible ? (
+            <CarregandoLinhas />
+          ) : vazio ? (
+            <SemDados titulo={cfg.vazioTitulo} texto={cfg.vazioTexto} />
+          ) : (
+            <ol className="space-y-3.5">
+              {linhas.map((v, i) => (
+                <LinhaRanking
+                  key={`${aba}-${v.nome}-${i}`}
+                  pos={i + 1}
+                  nome={v.nome}
+                  detalhe={`${v.qtd} ${v.qtd === 1 ? cfg.unidade[0] : cfg.unidade[1]}`}
+                  valor={brl(v.total)}
+                  pct={max ? (v.total / max) * 100 : 0}
+                  animar={isVisible}
+                />
+              ))}
+            </ol>
+          )}
+        </div>
       </CartaoAnalise>
     </div>
   );
@@ -492,7 +554,7 @@ const Dashboard: React.FC = () => {
   }, []);
 
   const {
-    stats, breakdown, entregasHoje, inadimplencia, vendedores,
+    stats, breakdown, entregasHoje, inadimplencia, vendedores, revendedores,
     topProdutos, estoqueAlerts, charts, isLoading, someLoading, loadingStates,
     vendedoresPorTipo,
   } = useDashboard();
@@ -681,7 +743,11 @@ const Dashboard: React.FC = () => {
           {/* Rankings e a dívida por tempo de atraso (acompanhar a cobrança).
               Os produtos em falta ficam no "Precisa de você", com a ação de compra. */}
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 2xl:grid-cols-3">
-            <TopVendedoresCard data={vendedores} isLoading={loadingStates.vendedores} />
+            <TopVendedoresCard
+              vendedores={vendedores}
+              revendedores={revendedores}
+              isLoading={{ vendedores: loadingStates.vendedores, revendedores: loadingStates.revendedores }}
+            />
             <TopProdutosCard data={topProdutos} isLoading={loadingStates.topProdutos} />
             <div className="grid lg:col-span-2 2xl:col-span-1">
               <InadimplenciaCard data={inadimplencia} isLoading={loadingStates.inadimplencia} />

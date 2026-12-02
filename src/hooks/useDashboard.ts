@@ -294,6 +294,30 @@ export const useTopVendedoresDashboard = (adminId: string, enabled: boolean) => 
   });
 };
 
+// Revendedores pelo que compraram do dono no período (vendas PJ).
+export const useTopRevendedoresDashboard = (adminId: string, enabled: boolean) => {
+  const cacheKey = `${new Date().getUTCFullYear()}-${new Date().getUTCMonth()}`;
+
+  return useQuery({
+    queryKey: ['dashboard_top_revendedores', adminId, cacheKey],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .rpc('get_top_revendedores_por_periodo', { p_admin_id: adminId });
+
+      if (error) throw error;
+      return (data || []).map((v: any) => ({
+        id:      v.vendedor_id,
+        nome:    v.nome,
+        total:   Number(v.faturamento)   || 0,
+        compras: Number(v.total_compras) || 0,
+      }));
+    },
+    enabled: enabled && !!adminId,
+    staleTime: 1000 * 60 * 5,
+    refetchOnWindowFocus: false,
+  });
+};
+
 
 // ─── ONDA 3: Alertas de estoque ───────────────────────────────────────────────
 export const useEstoqueAlertsDashboard = (adminId: string, enabled: boolean) => {
@@ -404,6 +428,7 @@ export const useDashboard = () => {
   const entregasHoje      = useEntregasHoje(id, wave2Enabled);
   const inadimplencia     = useInadimplenciaFaixas(id, wave2Enabled);
   const topVendedores     = useTopVendedoresDashboard(id, wave2Enabled);
+  const topRevendedores   = useTopRevendedoresDashboard(id, wave2Enabled);
   const topProdutos       = useTopProdutosDashboard(id, wave2Enabled);
   const estoqueAlerts     = useEstoqueAlertsDashboard(id, wave2Enabled);
   const faturamentoMensal = useFaturamentoMensalDashboard(id, !!id);
@@ -446,6 +471,7 @@ export const useDashboard = () => {
     entregasHoje:  entregasHoje.data?.total || 0,
     inadimplencia: inadimplencia.data       || null,
     vendedores:    topVendedores.data       || [],
+    revendedores:  topRevendedores.data     || [],
     topProdutos:   topProdutos.data         || [],
     estoqueAlerts: estoqueAlerts.data       || [],
     charts: { faturamentoMensal: faturamentoMensal.data || [] },
@@ -455,6 +481,7 @@ export const useDashboard = () => {
     loadingStates: {
       core:              core.isLoading,
       vendedores:        topVendedores.isLoading,
+      revendedores:      topRevendedores.isLoading,
       topProdutos:       topProdutos.isLoading,
       estoque:           estoqueAlerts.isLoading,
       grafico:           faturamentoMensal.isLoading,
