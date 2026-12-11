@@ -14,6 +14,7 @@ import PageHeader from '../components/layout/PageHeader';
 import { TableErrorState } from '../components/table';
 import { BarraFiltros, Busca, CabecalhoPagina, Etiqueta, Vazio, cls } from '../components/ui/lista';
 import NovoVendedor from './NovoVendedor';
+import AparelhosVendedorCard from '../components/vendedores/AparelhosVendedorCard';
 import { useAuth } from '../contexts/AuthContext';
 import { useTotalEntregasPorAdministrador } from '../hooks/useDashboard';
 import {
@@ -240,6 +241,8 @@ const Vendedores: React.FC = () => {
           </button>
         }
       />
+
+      <AparelhosVendedorCard />
 
       <BarraFiltros>
         <Busca value={searchTerm} onChange={setSearchTerm} placeholder="Buscar vendedor por nome" className="flex-1 sm:max-w-sm" />

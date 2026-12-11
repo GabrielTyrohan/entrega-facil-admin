@@ -8,6 +8,7 @@ import { supabase } from '../lib/supabase';
 import { VendedorService } from '../services/vendedorService';
 import { toast } from '../utils/toast';
 import ModeloVendaCard from '../components/vendedores/ModeloVendaCard';
+import AparelhosVendedorCard from '../components/vendedores/AparelhosVendedorCard';
 
 interface DadosBancarios {
   banco: string;
@@ -651,6 +652,8 @@ const EditarVendedor: React.FC = () => {
           </div>
         </div>
       </form>
+
+      {id && <AparelhosVendedorCard vendedorId={id} />}
 
       {id && (
         <ModeloVendaCard
